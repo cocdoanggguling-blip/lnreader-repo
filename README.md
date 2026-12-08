@@ -19,3 +19,5 @@ Isi:
   saklar "Tampilkan teks asli" di pengaturan plugin. Bab berbayar / berjadwal tidak dibuka paksa
   (disembunyikan dari daftar bab, atau tampilkan lewat saklar "Tampilkan bab terkunci").
 - Konkon (konkon.ink): daftar novel, pencarian, dan isi bab. Teks ditampilkan apa adanya (tanpa terjemahan).
+  Bab terkunci (berbayar / perlu login) tetap tampil di daftar bab dengan tanda gembok 🔒; membukanya
+  hanya menampilkan pesan bahwa bab itu terkunci (tidak dibuka paksa).
