@@ -84,9 +84,17 @@ function parseNovelCards(html) {
       var src = attr(img[0], "src");
       if (src && !entry.cover) entry.cover = src;
       if (alt && !entry.name) entry.name = alt.replace(/\s+cover$/i, "").trim();
-    } else {
-      var text = plainText(m[2]);
-      if (text && !entry.name) entry.name = text;
+    }
+    if (!entry.name) {
+      // Kartu hasil pencarian: alt gambar kosong, judul ada di <h2>.
+      var heading = /<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/i.exec(m[2]);
+      var headText = heading ? plainText(heading[1]) : "";
+      if (headText) {
+        entry.name = headText;
+      } else if (!img) {
+        var text = plainText(m[2]);
+        if (text) entry.name = text;
+      }
     }
   }
   return order.filter(function (k) { return map[k].name; }).map(function (k) {
@@ -249,7 +257,7 @@ function cleanChapter(inner) {
 function KonkonPlugin() {
   this.id = "konkon";
   this.name = "Konkon";
-  this.version = "1.0.1";
+  this.version = "1.0.2";
   this.icon = "konkon.png";
   this.site = SITE;
 }
@@ -268,8 +276,23 @@ KonkonPlugin.prototype.popularNovels = function (pageNo, options) {
 KonkonPlugin.prototype.searchNovels = function (searchTerm, pageNo) {
   var term = String(searchTerm || "").trim();
   if (!term) return Promise.resolve([]);
-  var url = this.site + "search?q=" + encodeURIComponent(term) + (pageNo > 1 ? "&page=" + pageNo : "");
-  return request(url).then(parseNovelCards);
+  var base = this.site + "search?q=" + encodeURIComponent(term).replace(/%20/g, "+");
+  var page = Number(pageNo) || 1;
+  if (page <= 1) return request(base).then(parseNovelCards);
+
+  // Halaman hasil di situs berpindah lewat tombol (bukan tautan), jadi nama parameter halamannya
+  // tidak terlihat di HTML. Dicoba "page"; kalau situs mengabaikannya atau halaman melewati
+  // jumlah hasil ("Found N results"), kembalikan kosong supaya daftar tidak terisi duplikat.
+  return Promise.all([request(base), request(base + "&page=" + page)]).then(function (r) {
+    var first = parseNovelCards(r[0]);
+    var next = parseNovelCards(r[1]);
+    var found = /\bFound\s+(\d+)\s+results?\b/i.exec(plainText(r[0]));
+    if (found && first.length && (page - 1) * first.length >= Number(found[1])) return [];
+    if (!next.length || (first.length && next[0].path === first[0].path)) return [];
+    var seen = {};
+    first.forEach(function (c) { seen[c.path] = true; });
+    return next.filter(function (c) { return !seen[c.path]; });
+  });
 };
 
 KonkonPlugin.prototype.parseNovel = function (novelPath) {
