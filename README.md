@@ -14,3 +14,7 @@ Isi:
   berbahasa Inggris dan diterjemahkan otomatis ke Bahasa Indonesia; matikan lewat
   saklar "Tampilkan teks asli" di pengaturan plugin. Bab VIP / berkode akses
   tidak dibuka paksa.
+- BaiLianTales (bailiantales.com): daftar novel (filter genre / tamat), pencarian, dan isi bab.
+  Teks bab situs berbahasa Inggris dan diterjemahkan otomatis ke Bahasa Indonesia; matikan lewat
+  saklar "Tampilkan teks asli" di pengaturan plugin. Bab berbayar / berjadwal tidak dibuka paksa
+  (disembunyikan dari daftar bab, atau tampilkan lewat saklar "Tampilkan bab terkunci").
