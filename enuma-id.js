@@ -326,7 +326,7 @@ function readChapterState(html) {
 
 function extractParagraphs(html) {
   var start = html.indexOf('id="chapter-content-ssr"');
-  if (start < 0) return null;
+  if (start < 0) return fallbackParagraphs(html);
   var end = html.indexOf('x-show="hasSwappedMode"', start);
   if (end < 0) end = html.indexOf("</article>", start);
   if (end < 0) end = html.length;
@@ -356,6 +356,39 @@ function extractParagraphs(html) {
     if (plain && isWatermarkText(plain)) return;
     out.push(/^<p[\s>]/i.test(inner) ? inner : "<p>" + inner + "</p>");
   });
+  if (!out.length) {
+    var alt = fallbackParagraphs(html);
+    if (alt && alt.length) return alt;
+  }
+  return out;
+}
+
+// Cadangan bila struktur situs berubah: ambil semua <p> di area isi bab.
+function fallbackParagraphs(html) {
+  var markers = ['id="chapter-content', 'class="chapter-content', 'chapter-body', "<article"];
+  var start = -1;
+  for (var i = 0; i < markers.length && start < 0; i++) start = html.indexOf(markers[i]);
+  if (start < 0) return null;
+  var end = html.indexOf('x-show="hasSwappedMode"', start);
+  if (end < 0) end = html.indexOf("</article>", start);
+  var region = html.slice(start, end > start ? end : html.length)
+    .replace(/<(script|style|template|nav|header|footer)\b[\s\S]*?<\/\1>/gi, "");
+  var hidden = hiddenClasses(html);
+  var out = [];
+  var re = /<p\b((?:[^>"']|"[^"]*"|'[^']*')*)>([\s\S]*?)<\/p>/gi;
+  var m;
+  while ((m = re.exec(region))) {
+    var cls = /\bclass\s*=\s*"([^"]*)"/i.exec(m[1]);
+    var style = /\bstyle\s*=\s*"([^"]*)"/i.exec(m[1]);
+    var names = cls ? cls[1].split(/\s+/) : [];
+    var skip = false;
+    for (var j = 0; j < names.length; j++) if (hidden[names[j]] || names[j] === "hidden") skip = true;
+    if (skip || (style && hiddenByStyle(style[1]))) continue;
+    var plain = decodeEntities(m[2].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+    if (!plain && !/<img\b/i.test(m[2])) continue;
+    if (plain && isWatermarkText(plain)) continue;
+    out.push("<p>" + m[2].trim() + "</p>");
+  }
   return out;
 }
 
@@ -368,20 +401,29 @@ var INLINE = /<\/?(?:em|i|b|strong|span|u|s|a|font|sup|sub)(?=[\s\/>])[^>]*>/gi;
 
 function size(text) { return encodeURIComponent(text).length; }
 
+var ENDPOINTS = [
+  "https://translate.googleapis.com/translate_a/single",
+  "https://translate.google.com/translate_a/single"
+];
+
 function translateRequest(text) {
-  var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=" +
-    TARGET_LANG + "&dt=t&q=" + encodeURIComponent(text);
-  function once() {
+  function attempt(n) {
+    var url = ENDPOINTS[n % ENDPOINTS.length] + "?client=gtx&sl=auto&tl=" +
+      TARGET_LANG + "&dt=t&q=" + encodeURIComponent(text);
     return fetch(url).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
     }).then(function (data) {
-      return data[0].map(function (part) { return part[0] || ""; }).join("");
+      if (!data || !data[0]) throw new Error("respons terjemahan kosong");
+      return data[0].map(function (part) { return (part && part[0]) || ""; }).join("");
+    }).catch(function (error) {
+      if (n >= 3) throw error;
+      return new Promise(function (resolve) { setTimeout(resolve, 600 * (n + 1)); }).then(function () {
+        return attempt(n + 1);
+      });
     });
   }
-  return once().catch(function () {
-    return new Promise(function (resolve) { setTimeout(resolve, 700); }).then(once);
-  });
+  return attempt(0);
 }
 
 function splitLong(text) {
@@ -438,10 +480,24 @@ function translateHtml(html) {
   });
   if (current.length) groups.push(current);
 
-  return inOrder(groups, translateGroup).then(function (results) {
+  var failed = 0;
+  var lastError = null;
+  function safeGroup(group) {
+    return translateGroup(group).catch(function () {
+      return inOrder(group, function (t) {
+        return translateOne(t).catch(function (error) { failed++; lastError = error; return t; });
+      });
+    });
+  }
+
+  return inOrder(groups, safeGroup).then(function (results) {
+    if (texts.length && failed >= texts.length) throw lastError || new Error("terjemahan gagal");
     var n = 0;
     results.forEach(function (lines) {
-      lines.forEach(function (line) { tokens[spots[n++]] = escapeHtml(line.trim()); });
+      lines.forEach(function (line) {
+        var out = String(line || "").trim() || texts[n];
+        tokens[spots[n++]] = escapeHtml(out);
+      });
     });
     return tokens.join("");
   });
@@ -454,7 +510,7 @@ function translateHtml(html) {
 function EnumaPlugin() {
   this.id = "enuma-id";
   this.name = "Enuma Novel";
-  this.version = "1.0.0";
+  this.version = "1.0.1";
   this.icon = "enuma-id.png";
   this.site = SITE;
 
