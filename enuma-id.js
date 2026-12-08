@@ -510,7 +510,7 @@ function translateHtml(html) {
 function EnumaPlugin() {
   this.id = "enuma-id";
   this.name = "Enuma Novel";
-  this.version = "1.0.1";
+  this.version = "1.1.1";
   this.icon = "enuma-id.png";
   this.site = SITE;
 

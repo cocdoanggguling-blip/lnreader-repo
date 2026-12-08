@@ -8,8 +8,6 @@ URL untuk ditambahkan di LNReader (Pengaturan > Repositori):
 
 Isi:
 
-- Royal Road (Terjemahan ID): bab diterjemahkan otomatis ke Bahasa Indonesia.
-  Berdasarkan plugin dari LNReader/lnreader-plugins (MIT, lihat LICENSE).
 - Enuma Novel (enuma.id): daftar novel, pencarian, dan isi bab. Teks bab situs
   berbahasa Inggris dan diterjemahkan otomatis ke Bahasa Indonesia; matikan lewat
   saklar "Tampilkan teks asli" di pengaturan plugin. Bab VIP / berkode akses

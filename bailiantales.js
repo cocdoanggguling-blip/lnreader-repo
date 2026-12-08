@@ -434,7 +434,7 @@ function translateHtml(html) {
 function BaiLianPlugin() {
   this.id = "bailiantales";
   this.name = "BaiLianTales";
-  this.version = "1.0.0";
+  this.version = "1.1.1";
   this.icon = "bailiantales.png";
   this.site = SITE;
 
