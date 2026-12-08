@@ -454,7 +454,7 @@ function translateHtml(html) {
 function EnumaPlugin() {
   this.id = "enuma-id";
   this.name = "Enuma Novel";
-  this.version = "1.1.1";
+  this.version = "1.1.2";
   this.icon = "enuma-id.png";
   this.site = SITE;
 
@@ -554,17 +554,45 @@ EnumaPlugin.prototype.parseChapter = function (chapterPath) {
   });
 };
 
+// Kumpulkan entri novel dari respons pencarian langsung. Respons bisa berupa larik, atau objek
+// bergrup (mis. novels / chapters / popular); grup bab dan populer TIDAK dipakai sebagai hasil.
+function searchEntries(data) {
+  if (Array.isArray(data)) return data;
+  if (!data || typeof data !== "object") return [];
+  var skip = /chapter|bab|popular|populer|trending|latest|recent|author|genre|tag/i;
+  var prefer = ["novels", "novel", "series", "books", "results", "data", "items"];
+  var out = [];
+  prefer.forEach(function (k) {
+    var v = data[k];
+    if (Array.isArray(v)) out = out.concat(v);
+    else if (v && typeof v === "object") out = out.concat(searchEntries(v));
+  });
+  if (out.length) return out;
+  Object.keys(data).forEach(function (k) {
+    if (skip.test(k)) return;
+    if (Array.isArray(data[k])) out = out.concat(data[k]);
+  });
+  return out;
+}
+
 EnumaPlugin.prototype.searchNovels = function (searchTerm, pageNo) {
   var term = String(searchTerm || "").trim();
   if (pageNo > 1 || term.length < 2) return Promise.resolve([]);
   return requestJson(this.site + "search/live?q=" + encodeURIComponent(term)).then(function (data) {
-    var arr = Array.isArray(data) ? data : (pickArray(data) || []);
     var out = [];
-    arr.forEach(function (n) {
-      if (!n || !n.url || !n.title) return;
-      var path = toPath(n.url);
-      if (path.indexOf("novel/") !== 0) return;
-      out.push({ name: String(n.title), path: path, cover: n.cover || undefined });
+    var seen = {};
+    searchEntries(data).forEach(function (n) {
+      if (!n || typeof n !== "object") return;
+      var kind = String(n.type || n.kind || n.model || "").toLowerCase();
+      if (kind && kind.indexOf("novel") < 0 && kind.indexOf("series") < 0) return; // lewati bab, dll.
+      var title = n.title || n.name || n.novel_title;
+      var url = n.url || n.link || n.path || (n.slug ? "novel/" + n.slug : "");
+      if (!url || !title) return;
+      var path = toPath(url).replace(/[?#].*$/, "").replace(/\/+$/, "");
+      // Hanya halaman novel: novel/<slug>. URL bab (novel/<slug>/chapter/<n>) dibuang.
+      if (!/^novel\/[^\/]+$/.test(path) || seen[path]) return;
+      seen[path] = true;
+      out.push({ name: String(title), path: path, cover: n.cover || n.image || n.thumbnail || undefined });
     });
     return out;
   });
