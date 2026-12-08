@@ -454,7 +454,7 @@ function translateHtml(html) {
 function EnumaPlugin() {
   this.id = "enuma-id";
   this.name = "Enuma Novel";
-  this.version = "1.1.2";
+  this.version = "1.1.3";
   this.icon = "enuma-id.png";
   this.site = SITE;
 
@@ -575,10 +575,8 @@ function searchEntries(data) {
   return out;
 }
 
-EnumaPlugin.prototype.searchNovels = function (searchTerm, pageNo) {
-  var term = String(searchTerm || "").trim();
-  if (pageNo > 1 || term.length < 2) return Promise.resolve([]);
-  return requestJson(this.site + "search/live?q=" + encodeURIComponent(term)).then(function (data) {
+function liveSearch(site, term) {
+  return requestJson(site + "search/live?q=" + encodeURIComponent(term)).then(function (data) {
     var out = [];
     var seen = {};
     searchEntries(data).forEach(function (n) {
@@ -595,6 +593,45 @@ EnumaPlugin.prototype.searchNovels = function (searchTerm, pageNo) {
       out.push({ name: String(title), path: path, cover: n.cover || n.image || n.thumbnail || undefined });
     });
     return out;
+  });
+}
+
+// "Menampilkan 1-13 dari 13 novel" di halaman katalog.
+function libraryRange(html) {
+  var m = /Menampilkan\s*<strong[^>]*>\s*(\d+)\s*<\/strong>\s*-\s*<strong[^>]*>\s*(\d+)\s*<\/strong>\s*dari\s*<strong[^>]*>\s*(\d+)/i.exec(html);
+  return m ? { from: Number(m[1]), to: Number(m[2]), total: Number(m[3]) } : null;
+}
+
+// Pencarian memakai halaman katalog lengkap (library?q=...), bukan endpoint saran yang hanya
+// memberi beberapa hasil teratas. Pencarian langsung hanya dipakai sebagai cadangan.
+EnumaPlugin.prototype.searchNovels = function (searchTerm, pageNo) {
+  var term = String(searchTerm || "").trim();
+  if (term.length < 2) return Promise.resolve([]);
+  var page = Number(pageNo) || 1;
+  var self = this;
+  var url = this.site + "library?q=" + encodeURIComponent(term) + (page > 1 ? "&page=" + page : "");
+
+  self._seenSearch = self._seenSearch || {};
+  if (page <= 1) self._seenSearch = {};
+  var seen = self._seenSearch;
+
+  return request(url).then(function (html) {
+    var range = libraryRange(html);
+    // Halaman > 1 yang diabaikan situs (masih menampilkan mulai dari 1) atau melewati total: berhenti.
+    if (page > 1 && range && (range.from <= 1 || range.from > range.total)) return [];
+    var cards = parseCards(html).filter(function (n) {
+      if (seen[n.path]) return false;
+      seen[n.path] = true;
+      return true;
+    });
+    if (cards.length || page > 1) return cards;
+    return liveSearch(self.site, term);
+  }).catch(function (error) {
+    if (page > 1) return [];
+    return liveSearch(self.site, term).then(function (found) {
+      if (found.length) return found;
+      throw error;
+    });
   });
 };
 
