@@ -18,3 +18,4 @@ Isi:
   Teks bab situs berbahasa Inggris dan diterjemahkan otomatis ke Bahasa Indonesia; matikan lewat
   saklar "Tampilkan teks asli" di pengaturan plugin. Bab berbayar / berjadwal tidak dibuka paksa
   (disembunyikan dari daftar bab, atau tampilkan lewat saklar "Tampilkan bab terkunci").
+- Konkon (konkon.ink): daftar novel, pencarian, dan isi bab. Teks ditampilkan apa adanya (tanpa terjemahan).
