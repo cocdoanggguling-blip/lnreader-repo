@@ -19,3 +19,7 @@ Isi:
 - Konkon (konkon.ink): daftar novel, pencarian, dan isi bab. Teks ditampilkan apa adanya (tanpa terjemahan).
   Bab terkunci (berbayar / perlu login) tetap tampil di daftar bab dengan tanda gembok 🔒; membukanya
   hanya menampilkan pesan bahwa bab itu terkunci (tidak dibuka paksa).
+- Tiny Translation (tinytranslation.xyz): daftar novel (dari beranda), pencarian, dan isi bab. Teks bab situs
+  berbahasa Inggris dan diterjemahkan otomatis ke Bahasa Indonesia; matikan lewat saklar "Tampilkan teks asli"
+  di pengaturan plugin. Iklan, blok promosi, dan navigasi Prev/ToC/Next di bab dibuang. Pencarian hanya menampilkan
+  seri (bab tunggal tidak ikut).
