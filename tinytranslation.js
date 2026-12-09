@@ -152,12 +152,22 @@ function parseSeriesLinks(html) {
       var title = TITLE_CLASS.exec(tail);
       var heading = /<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/i.exec(tail);
       var img = /<img\b[^>]*>/i.exec(tail);
-      var alt = img ? attr(img[0], "alt") : null;
-      var text = plainText(title ? title[1] : heading ? heading[1] : alt || "");
-      if (!text && !heading && !img) {
-        var loose = plainText(tail);
-        if (loose.length <= 200) text = loose;
+      var loose = plainText(tail);
+      // Urutan sumber judul: kelas judul situs, <h1-6>, alt/title gambar, title/aria-label tautan, teks tautan.
+      var candidates = [
+        title ? plainText(title[1]) : "",
+        heading ? plainText(heading[1]) : "",
+        img ? (attr(img[0], "alt") || attr(img[0], "title") || "") : "",
+        attr(m[1], "title") || attr(m[1], "aria-label") || "",
+        loose.length <= 200 ? loose : ""
+      ];
+      var text = "";
+      for (var c = 0; c < candidates.length && !text; c++) {
+        var cand = candidates[c].replace(/\s+/g, " ").trim();
+        if (cand && !GENERIC_LABEL.test(cand)) text = cand;
       }
+      // Kartu "[Read more]": judulnya ada di elemen tepat sebelum tautan (<strong>/<h*>/<b>).
+      if (!text) text = titleBefore(html, m.index);
       if (text) entry.name = text;
     }
     if (!entry.cover) {
@@ -168,10 +178,42 @@ function parseSeriesLinks(html) {
     }
   }
 
-  return order.filter(function (k) { return map[k].name; }).map(function (k) {
+  return order.map(function (k) {
     if (map[k].cover) coverCache[k] = map[k].cover;
-    return { name: map[k].name, path: "series/" + k + "/", cover: map[k].cover || coverCache[k] };
+    // Tanpa judul sama sekali: pakai slug ("goblin-healer" -> "Goblin Healer") ketimbang teks tautan seperti "[Read more]".
+    return {
+      name: map[k].name || slugTitle(k),
+      path: "series/" + k + "/",
+      cover: map[k].cover || coverCache[k],
+      guess: !map[k].name
+    };
   });
+}
+
+var GENERIC_LABEL = /^[\[(]?\s*(?:read more|read|view|view all|details?|more|continue reading|start reading|baca|baca selengkapnya|lihat)\s*[\])]?\s*(?:»|→|>)*$/i;
+
+function slugTitle(slug) {
+  return String(slug).replace(/[-_]+/g, " ").replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }).trim();
+}
+
+// Judul terakhir (<h1-6>, <strong>, <b>) dalam ~800 karakter sebelum posisi `pos`.
+function titleBefore(html, pos) {
+  var before = html.slice(Math.max(0, pos - 800), pos);
+  var re = /<(h[1-6]|strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi;
+  var m;
+  var last = "";
+  while ((m = re.exec(before))) {
+    var t = plainText(m[2]);
+    if (!t || t.length > 200 || GENERIC_LABEL.test(t)) continue;
+    // Judul milik kartu lain bila di antaranya ada tautan lain atau penutup kartu.
+    if (/<a\b|<\/a>|<\/(?:li|div|article|section|ul)>/i.test(before.slice(m.index + m[0].length))) continue;
+    last = t;
+  }
+  return last;
+}
+
+function stripGuess(n) {
+  return { name: n.name, path: n.path, cover: n.cover };
 }
 
 function mergeNovels(lists) {
@@ -181,6 +223,7 @@ function mergeNovels(lists) {
     list.forEach(function (n) {
       if (seen[n.path]) {
         if (!seen[n.path].cover && n.cover) seen[n.path].cover = n.cover;
+        if (seen[n.path].guess && !n.guess) { seen[n.path].name = n.name; seen[n.path].guess = false; }
         return;
       }
       seen[n.path] = n;
@@ -456,7 +499,7 @@ function translateHtml(html) {
 function TinyTranslationPlugin() {
   this.id = "tinytranslation";
   this.name = "Tiny Translation";
-  this.version = "1.0.0";
+  this.version = "1.0.1";
   this.icon = "tinytranslation.png";
   this.site = SITE;
 
@@ -481,7 +524,7 @@ TinyTranslationPlugin.prototype.popularNovels = function (pageNo) {
     // List Novels tidak ikut dilampirkan saat plugin dibuat; dibaca sebisanya dan tidak boleh menggagalkan beranda.
     return request(self.site + "list-novels/").then(parseSeriesLinks, function () { return []; })
       .then(function (fromList) {
-        var novels = mergeNovels([fromHome, fromList]);
+        var novels = mergeNovels([fromHome, fromList]).map(stripGuess);
         if (!novels.length) throw new Error("Daftar novel tidak ditemukan (struktur situs mungkin berubah).");
         return novels;
       });
@@ -494,7 +537,7 @@ TinyTranslationPlugin.prototype.searchNovels = function (searchTerm, pageNo) {
   var page = Number(pageNo) || 1;
   var url = this.site + "?s=" + encodeURIComponent(term).replace(/%20/g, "+") + (page > 1 ? "&paged=" + page : "");
   // Hasil pencarian situs bercampur seri dan bab tunggal; yang diambil hanya seri.
-  return request(url).then(parseSeriesLinks).catch(function (error) {
+  return request(url).then(function (html) { return parseSeriesLinks(html).map(stripGuess); }).catch(function (error) {
     if (page > 1) return []; // melewati halaman terakhir, situs menjawab 404
     throw error;
   });
