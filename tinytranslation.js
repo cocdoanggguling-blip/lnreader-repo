@@ -493,13 +493,84 @@ function translateHtml(html) {
 
 
 /* ------------------------------------------------------------------ */
+/* Pencarian                                                          */
+/* ------------------------------------------------------------------ */
+
+// Halaman asli memuat blok kartu seri yang sama di mana-mana (juga di halaman hasil cari), jadi
+// mengambil semua tautan /series/ dari halaman pencarian hanya mengembalikan daftar awal.
+// Karena itu pencarian hanya membaca tempat hasil yang sebenarnya, dan tidak pernah daftar umum.
+
+var seriesCategoryId;
+var restWorked = false;
+
+function restJson(path) {
+  return request(SITE + path).then(function (text) {
+    try { return JSON.parse(text); } catch (e) { throw new Error("respons REST bukan JSON"); }
+  });
+}
+
+// Seri adalah artikel WordPress berkategori "series" (alamatnya /series/<slug>/).
+function getSeriesCategoryId() {
+  if (seriesCategoryId) return Promise.resolve(seriesCategoryId);
+  return restJson("wp-json/wp/v2/categories?slug=series&_fields=id").then(function (data) {
+    var id = data && data[0] && data[0].id;
+    if (!id) throw new Error("kategori series tidak ditemukan");
+    seriesCategoryId = id;
+    return id;
+  });
+}
+
+function searchViaRest(term, page) {
+  return getSeriesCategoryId().then(function (id) {
+    return restJson("wp-json/wp/v2/posts?categories=" + id + "&search=" + encodeURIComponent(term) +
+      "&per_page=20&page=" + page + "&_embed=wp:featuredmedia&_fields=link,title,_embedded,_links");
+  }).then(function (data) {
+    if (!Array.isArray(data)) return [];
+    var out = [];
+    data.forEach(function (item) {
+      var slug = item && item.link ? SERIES_HREF.exec(toAbsolute(item.link)) : null;
+      var name = item && item.title && item.title.rendered ? plainText(item.title.rendered) : "";
+      if (!slug || !name) return;
+      var media = item._embedded && item._embedded["wp:featuredmedia"] && item._embedded["wp:featuredmedia"][0];
+      var cover = media && media.source_url ? absUrl(media.source_url) : undefined;
+      if (cover) coverCache[slug[1]] = cover;
+      out.push({ name: name, path: "series/" + slug[1] + "/", cover: cover || coverCache[slug[1]] });
+    });
+    return out;
+  });
+}
+
+function toAbsolute(link) {
+  var u = String(link || "");
+  return /^https?:\/\//i.test(u) ? u.replace(/^https?:\/\/(?:www\.)?tinytranslation\.xyz/i, "") : u;
+}
+
+// Hasil pencarian HTML situs (?s=): hanya isi kotak "search-results"; bab tunggal dibuang.
+function searchViaHtml(term, page) {
+  var url = SITE + "?s=" + encodeURIComponent(term).replace(/%20/g, "+") + (page > 1 ? "&paged=" + page : "");
+  return request(url).then(function (html) {
+    var box = divByClass(html, "search-results");
+    return box === null ? [] : parseSeriesLinks(box).map(stripGuess);
+  });
+}
+
+// Cadangan terakhir: saring katalog yang sudah dikenal (beranda + List Novels) berdasarkan judul.
+function searchViaCatalog(plugin, term) {
+  var q = term.toLowerCase();
+  return plugin.popularNovels(1).then(function (list) {
+    return list.filter(function (n) { return n.name.toLowerCase().indexOf(q) >= 0 || n.path.toLowerCase().indexOf(q.replace(/\s+/g, "-")) >= 0; });
+  });
+}
+
+
+/* ------------------------------------------------------------------ */
 /* Plugin                                                             */
 /* ------------------------------------------------------------------ */
 
 function TinyTranslationPlugin() {
   this.id = "tinytranslation";
   this.name = "Tiny Translation";
-  this.version = "1.0.1";
+  this.version = "1.0.2";
   this.icon = "tinytranslation.png";
   this.site = SITE;
 
@@ -535,11 +606,37 @@ TinyTranslationPlugin.prototype.searchNovels = function (searchTerm, pageNo) {
   var term = String(searchTerm || "").trim();
   if (!term) return Promise.resolve([]);
   var page = Number(pageNo) || 1;
-  var url = this.site + "?s=" + encodeURIComponent(term).replace(/%20/g, "+") + (page > 1 ? "&paged=" + page : "");
-  // Hasil pencarian situs bercampur seri dan bab tunggal; yang diambil hanya seri.
-  return request(url).then(function (html) { return parseSeriesLinks(html).map(stripGuess); }).catch(function (error) {
-    if (page > 1) return []; // melewati halaman terakhir, situs menjawab 404
-    throw error;
+  var self = this;
+  var lastError = null;
+  var succeeded = false;
+
+  function attempt(job) {
+    return job().then(function (list) { succeeded = true; return list; }, function (error) { lastError = error; return []; });
+  }
+
+  // 1) REST WordPress (artikel kategori "series"). Bila REST menjawab (walau kosong), hasilnya otoritatif untuk halaman > 1.
+  // 2) Bila REST gagal: hasil pencarian HTML situs. 3) Halaman 1 tanpa hasil: saring katalog yang dikenal.
+  var restAnswered = false;
+  return searchViaRest(term, page).then(function (list) {
+    restAnswered = true;
+    restWorked = true;
+    succeeded = true;
+    return list;
+  }, function (error) {
+    // Halaman di luar jumlah hasil dijawab WordPress dengan HTTP 400: itu akhir daftar, bukan galat.
+    if (page > 1 && restWorked) { restAnswered = true; return []; }
+    lastError = error;
+    return [];
+  }).then(function (found) {
+    if (found.length || restAnswered) return found;
+    return attempt(function () { return searchViaHtml(term, page); });
+  }).then(function (found) {
+    if (found.length || page > 1) return found;
+    return attempt(function () { return searchViaCatalog(self, term); });
+  }).then(function (found) {
+    // Semua jalur gagal (bukan sekadar tanpa hasil): tampilkan galatnya, jangan diam-diam kosong.
+    if (!found.length && page === 1 && !succeeded && lastError) throw lastError;
+    return found;
   });
 };
 
