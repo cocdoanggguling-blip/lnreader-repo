@@ -441,7 +441,6 @@ WuxiaWorldV2.prototype.popularNovels = function (pageNo, options) {
   var chosen = options && options.filters && options.filters.tag;
   var typed = options && options.filters && options.filters.tag_text;
   var tag = toSlug(typed && typed.value) || (chosen && chosen.value) || "";
-  if (BLOCKED_TAG.test(tag)) return Promise.reject(new Error("Tag ini tidak disediakan."));
   var listing = tag ? "tag/" + tag : genre ? "category/" + genre : "browse";
   var query = [];
   if (order) query.push("order_by=" + order);
