@@ -27,9 +27,8 @@ var GENRES = [
 /* ------------------------------ util ------------------------------ */
 
 // Daftar dari halaman /show_all/tags, tanpa tag yang berkaitan dengan seksualisasi anak.
-var BLOCKED_TAG = /(^|-)(loli|lolicon|shota|shotacon)(-|$)/;
 var TAGS = (
-  "Abandoned Children|Ability Steal|Absent Parents|Abusive Characters|Academy|Accelerated Growth|Acting|" +
+  "Abandoned Children|loli|lolicon|shota|shotacon|Ability Steal|Absent Parents|Abusive Characters|Academy|Accelerated Growth|Acting|" +
   "Adapted from Manga|Adapted from Manhua|Adapted to Anime|Adapted to Drama|Adapted to Drama CD|" +
   "Adapted to Game|Adapted to Manga|Adapted to Manhua|Adapted to Manhwa|Adapted to Movie|" +
   "Adapted to Visual Novel|Adopted Children|Adopted Protagonist|Adultery|Adventurers|Affair|" +
