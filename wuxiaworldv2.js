@@ -383,12 +383,45 @@ function paragraphsFromData(html) {
   }
 }
 
+// Hanya tag populer yang dipasang di tombol pilihan; daftar penuh membuat aplikasi lag.
+var POPULAR_TAGS = [
+  "Beautiful Female Lead", "Calm Protagonist", "Character Growth", "Clever Protagonist",
+  "Cultivation", "Demons", "Fantasy World", "Female Protagonist",
+  "Game Elements", "Handsome Male Lead", "Love Interest Falls in Love First", "Magic",
+  "Male Protagonist", "Misunderstandings", "Modern Day", "Monsters",
+  "Nobles", "Overpowered Protagonist", "Protagonist Strong from the Start", "Reincarnation",
+  "Revenge", "Royalty", "Schemes And Conspiracies", "Special Abilities",
+  "Strong Love Interests", "Sword And Magic", "Transmigration", "Transported to Another World",
+  "Weak to Strong", "Wealthy Characters"
+];
+
+function tagSlug(name) {
+  return TAG_SLUGS[name] || toSlug(name);
+}
+
+// Nama tag yang cocok dengan teks: yang sama persis saja, atau yang diawali lalu yang mengandung teks.
+function matchTags(text) {
+  var lower = String(text || "").trim().toLowerCase();
+  var query = toSlug(lower);
+  if (!query) return [];
+  var starts = [];
+  var contains = [];
+  for (var i = 0; i < TAGS.length; i++) {
+    var name = TAGS[i];
+    var slug = toSlug(name);
+    if (name.toLowerCase() === lower || slug === query || tagSlug(name) === query) return [name];
+    if (slug.indexOf(query) === 0) starts.push(name);
+    else if (slug.indexOf(query) > 0) contains.push(name);
+  }
+  return starts.concat(contains);
+}
+
 /* ----------------------------- plugin ----------------------------- */
 
 function WuxiaWorldV2() {
   this.id = "wuxiaworldv2";
   this.name = "wuxiaworldv2";
-  this.version = "1.3.1";
+  this.version = "1.4.0";
   this.icon = "wuxiaworldv2.png";
   this.site = SITE;
   this.filters = {
@@ -400,16 +433,17 @@ function WuxiaWorldV2() {
     },
     tag: {
       type: filterLib.FilterTypes.Picker,
-      label: "Tag (mengalahkan Genre)",
+      label: "Tag populer (mengalahkan Genre)",
       value: "",
-      options: [{ label: "Semua tag", value: "" }].concat(TAGS.map(function (name) {
-        return { label: name, value: TAG_SLUGS[name] || toSlug(name) };
+      options: [{ label: "Semua tag", value: "" }].concat(POPULAR_TAGS.map(function (name) {
+        return { label: name, value: tagSlug(name) };
       }))
     },
     tag_text: {
       type: filterLib.FilterTypes.TextInput,
-      label: "Ketik nama tag (mengalahkan Genre dan Tag)",
-      value: ""
+      label: "Tag lain, ketik nama (mengalahkan yang di atas)",
+      value: "",
+      autocomplete: true // saran otomatis, bila versi aplikasi mendukung
     },
     order_by: {
       type: filterLib.FilterTypes.Picker,
@@ -440,7 +474,17 @@ WuxiaWorldV2.prototype.popularNovels = function (pageNo, options) {
   var genre = (picked && picked.value) || "";
   var chosen = options && options.filters && options.filters.tag;
   var typed = options && options.filters && options.filters.tag_text;
-  var tag = toSlug(typed && typed.value) || (chosen && chosen.value) || "";
+  var tag = (chosen && chosen.value) || "";
+  var text = String((typed && typed.value) || "").trim();
+  if (toSlug(text)) {
+    var matches = matchTags(text);
+    if (matches.length !== 1) {
+      return Promise.reject(new Error(matches.length
+        ? "Ada " + matches.length + " tag yang cocok, ketik lebih lengkap: " + matches.slice(0, 8).join(", ")
+        : 'Tag "' + text + '" tidak ada di daftar.'));
+    }
+    tag = tagSlug(matches[0]);
+  }
   var listing = tag ? "tag/" + tag : genre ? "category/" + genre : "browse";
   var query = [];
   if (order) query.push("order_by=" + order);
@@ -452,6 +496,13 @@ WuxiaWorldV2.prototype.popularNovels = function (pageNo, options) {
     }
     return novels;
   });
+};
+
+WuxiaWorldV2.prototype.getFilterSuggestions = function (filterKey, query) {
+  if (filterKey !== "tag_text" || toSlug(query).length < 2) return Promise.resolve([]);
+  return Promise.resolve(matchTags(query).slice(0, 15).map(function (name) {
+    return { label: name, value: name };
+  }));
 };
 
 WuxiaWorldV2.prototype.searchNovels = function (searchTerm, pageNo) {
