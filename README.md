@@ -34,3 +34,6 @@ Isi:
   Bab terkunci (premium / koin) tetap tampil di daftar bab dengan tanda gembok 🔒; membukanya hanya menampilkan pesan
   bahwa bab itu terkunci (tidak dibuka paksa). Situs memakai Cloudflare: kalau diblokir, buka lewat tombol WebView
   sekali lalu muat ulang.
+- fansmtl(id) (fanmtl.com): salinan plugin resmi Fans MTL (daftar novel, filter, pencarian, detail, daftar bab).
+  Isi bab diterjemahkan ke Bahasa Indonesia sebelum disimpan. Ada jeda antar request dan batas 300 request per hari;
+  kalau terjemahan gagal, bab tidak disimpan.
