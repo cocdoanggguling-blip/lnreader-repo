@@ -29,3 +29,8 @@ Isi:
   daftar bab, dan isi bab. Teks ditampilkan apa adanya (tanpa terjemahan). Bab terkunci (premium / koin) tetap tampil
   di daftar bab dengan tanda gembok 🔒; membukanya hanya menampilkan pesan bahwa bab itu terkunci (tidak dibuka paksa).
   Situs memakai Cloudflare: kalau diblokir, buka lewat tombol WebView sekali lalu muat ulang.
+- Gakaholic (global.foxaholic.com): daftar novel (urutan, filter genre / bahasa terjemahan: Indonesia, Malay, Prancis,
+  Portugis, Rusia, Spanyol, dll.), pencarian, detail, daftar bab, dan isi bab. Teks ditampilkan apa adanya (tanpa terjemahan).
+  Bab terkunci (premium / koin) tetap tampil di daftar bab dengan tanda gembok 🔒; membukanya hanya menampilkan pesan
+  bahwa bab itu terkunci (tidak dibuka paksa). Situs memakai Cloudflare: kalau diblokir, buka lewat tombol WebView
+  sekali lalu muat ulang.
