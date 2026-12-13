@@ -68,12 +68,16 @@ var cheerio_1 = require("cheerio");
 var LOCK_PREFIX = '🔒 ';
 var LOCKED_PATH_MARK = '#locked-';
 var BLOCKED_TITLES = /^(just a moment|un instant|attention required|bot verification|you are being redirected|redirecting)/i;
-var blockedMessage = function (status) {
+var blockedMessage = function (status, title) {
     return 'Fictionaholic diblokir Cloudflare (' +
         status +
+        (title ? ' | ' + title.slice(0, 40) : '') +
         '). Tekan tombol WebView, selesaikan verifikasi sampai situs tampil, ' +
         'kembali, lalu muat ulang.';
 };
+// Penanda halaman asli situs (tema Madara). Kalau ada, halaman PASTI bukan
+// halaman tantangan Cloudflare, jadi langsung dipakai.
+var SITE_CONTENT = /wp-manga|c-tabs-item|page-item-detail|reading-content|manga-chapters-holder|post-title/;
 var LOCKED_HTML = '<p>🔒 <b>Bab ini terkunci (premium).</b></p>' +
     '<p>Bab ini tidak bisa dibuka lewat aplikasi. Buka di situs web ' +
     '(login / unlock dengan koin) untuk membacanya, atau tunggu sampai ' +
@@ -98,7 +102,7 @@ var FictionaholicPlugin = /** @class */ (function () {
         this.name = 'Fictionaholic';
         this.icon = 'fictionaholic.png';
         this.site = 'https://18.foxaholic.com';
-        this.version = '1.0.0';
+        this.version = '1.0.1';
         this.filters = {
             order: {
                 label: 'Urutkan',
@@ -221,18 +225,13 @@ var FictionaholicPlugin = /** @class */ (function () {
         enumerable: false,
         configurable: true
     });
-    /**
-     * Ambil HTML halaman. Melempar pesan Cloudflare yang jelas kalau diblokir.
-     * allowNotOk=true: status 404 dst. dikembalikan apa adanya (halaman melewati
-     * akhir daftar), supaya hasilnya cukup kosong, bukan error.
-     */
-    FictionaholicPlugin.prototype.getHtml = function (url, init, allowNotOk) {
-        return __awaiter(this, void 0, Promise, function () {
-            var opts, res, html, titleMatch, title, mitigated, offSite;
+    FictionaholicPlugin.prototype.requestOnce = function (url, init, browserHeaders) {
+        return __awaiter(this, void 0, void 0, function () {
+            var opts, res, html, titleMatch, title, mitigated, blocked;
             return __generator(this, function (_a) {
                 switch (_a.label) {
                     case 0:
-                        opts = __assign(__assign({}, (init || {})), { headers: __assign(__assign({}, this.requestHeaders), ((init && init.headers) || {})) });
+                        opts = __assign(__assign({}, (init || {})), { headers: __assign(__assign({}, (browserHeaders ? this.requestHeaders : {})), ((init && init.headers) || {})) });
                         return [4 /*yield*/, (0, fetch_1.fetchApi)(url, opts)];
                     case 1:
                         res = _a.sent();
@@ -250,18 +249,46 @@ var FictionaholicPlugin = /** @class */ (function () {
                         titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
                         title = titleMatch ? titleMatch[1].trim() : '';
                         mitigated = res.headers && res.headers.get ? res.headers.get('cf-mitigated') : null;
-                        offSite = !!res.url && !/^https?:\/\/([^/]+\.)?foxaholic\.com(\/|$)/i.test(res.url);
-                        if (res.status === 403 ||
-                            mitigated === 'challenge' ||
-                            offSite ||
-                            BLOCKED_TITLES.test(title) ||
-                            html.includes('_cf_chl_opt')) {
-                            throw new Error(blockedMessage(res.status));
+                        blocked = !SITE_CONTENT.test(html) &&
+                            (res.status === 403 ||
+                                res.status === 503 ||
+                                mitigated === 'challenge' ||
+                                BLOCKED_TITLES.test(title) ||
+                                html.includes('_cf_chl_opt'));
+                        return [2 /*return*/, { res: res, html: html, title: title, blocked: blocked }];
+                }
+            });
+        });
+    };
+    /**
+     * Ambil HTML halaman. Kalau terdeteksi diblokir Cloudflare, coba sekali lagi
+     * dengan header bawaan fetchApi sebelum melempar pesan WebView.
+     * allowNotOk=true: status 404 dst. dikembalikan apa adanya (halaman melewati
+     * akhir daftar), supaya hasilnya cukup kosong, bukan error.
+     */
+    FictionaholicPlugin.prototype.getHtml = function (url, init, allowNotOk) {
+        return __awaiter(this, void 0, Promise, function () {
+            var attempt, retry;
+            return __generator(this, function (_a) {
+                switch (_a.label) {
+                    case 0: return [4 /*yield*/, this.requestOnce(url, init, true)];
+                    case 1:
+                        attempt = _a.sent();
+                        if (!attempt.blocked) return [3 /*break*/, 3];
+                        return [4 /*yield*/, this.requestOnce(url, init, false)];
+                    case 2:
+                        retry = _a.sent();
+                        if (!retry.blocked)
+                            attempt = retry;
+                        _a.label = 3;
+                    case 3:
+                        if (attempt.blocked) {
+                            throw new Error(blockedMessage(attempt.res.status, attempt.title));
                         }
-                        if (!res.ok && !allowNotOk) {
-                            throw new Error('Fictionaholic tidak bisa dijangkau (' + res.status + '), coba lagi.');
+                        if (!attempt.res.ok && !allowNotOk && !SITE_CONTENT.test(attempt.html)) {
+                            throw new Error('Fictionaholic tidak bisa dijangkau (' + attempt.res.status + '), coba lagi.');
                         }
-                        return [2 /*return*/, html];
+                        return [2 /*return*/, attempt.html];
                 }
             });
         });
