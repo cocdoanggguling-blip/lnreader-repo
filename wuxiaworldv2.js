@@ -26,6 +26,25 @@ var GENRES = [
 
 /* ------------------------------ util ------------------------------ */
 
+// Daftar tag situs lebih panjang dari ini; sisanya bisa diketik di filter "Tag lain".
+var TAGS = [
+  "Absent Parents", "Academy", "Aliens", "Artifacts",
+  "Character Growth", "Cultivation", "Dark", "Dungeons",
+  "Elemental Magic", "Evolution", "Game Elements", "Human-Nonhuman Relationship",
+  "Level System", "Magic", "Male Protagonist", "Military",
+  "Monsters", "Naive Protagonist", "Orphans", "Reincarnation",
+  "Special Abilities", "Sudden Strength Gain", "Survival", "System",
+  "Technological Gap", "Time Skip", "Vampires", "Weak to Strong"
+];
+
+function toSlug(name) {
+  return String(name || "").trim().toLowerCase().replace(/['\u2019]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+function toOption(name) {
+  return { label: name, value: toSlug(name) };
+}
+
 var ENTITY_NAMES = {
   amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
   hellip: "\u2026", mdash: "\u2014", ndash: "\u2013",
@@ -83,6 +102,9 @@ function anchors(html) {
 
 function request(url) {
   return fetchLib.fetchApi(url).then(function (res) {
+    if (res.status === 404) {
+      throw new Error("Halaman tidak ditemukan (404). Periksa ejaan tag atau ganti filter.");
+    }
     if (!res.ok) {
       throw new Error("HTTP " + res.status + ". Buka situs di WebView, lalu coba lagi.");
     }
@@ -225,7 +247,7 @@ function paragraphsFromData(html) {
 function WuxiaWorldV2() {
   this.id = "wuxiaworldv2";
   this.name = "wuxiaworldv2";
-  this.version = "1.1.0";
+  this.version = "1.2.0";
   this.icon = "wuxiaworldv2.png";
   this.site = SITE;
   this.filters = {
@@ -233,9 +255,18 @@ function WuxiaWorldV2() {
       type: filterLib.FilterTypes.Picker,
       label: "Genre",
       value: "",
-      options: [{ label: "Semua genre", value: "" }].concat(GENRES.map(function (name) {
-        return { label: name, value: name.toLowerCase().replace(/ /g, "-") };
-      }))
+      options: [{ label: "Semua genre", value: "" }].concat(GENRES.map(toOption))
+    },
+    tag: {
+      type: filterLib.FilterTypes.Picker,
+      label: "Tag (mengalahkan Genre)",
+      value: "",
+      options: [{ label: "Semua tag", value: "" }].concat(TAGS.map(toOption))
+    },
+    tag_text: {
+      type: filterLib.FilterTypes.TextInput,
+      label: "Tag lain, ketik (mengalahkan Genre dan Tag)",
+      value: ""
     },
     order_by: {
       type: filterLib.FilterTypes.Picker,
@@ -264,7 +295,10 @@ WuxiaWorldV2.prototype.popularNovels = function (pageNo, options) {
   var order = options && options.showLatestNovels ? "latest" : (filter && filter.value) || "";
   var picked = options && options.filters && options.filters.genre;
   var genre = (picked && picked.value) || "";
-  var listing = genre ? "category/" + genre : "browse";
+  var chosen = options && options.filters && options.filters.tag;
+  var typed = options && options.filters && options.filters.tag_text;
+  var tag = toSlug(typed && typed.value) || (chosen && chosen.value) || "";
+  var listing = tag ? "tag/" + tag : genre ? "category/" + genre : "browse";
   var query = [];
   if (order) query.push("order_by=" + order);
   if (page > 1) query.push("page=" + page);
