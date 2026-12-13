@@ -23,3 +23,5 @@ Isi:
   berbahasa Inggris dan diterjemahkan otomatis ke Bahasa Indonesia; matikan lewat saklar "Tampilkan teks asli"
   di pengaturan plugin. Iklan, blok promosi, dan navigasi Prev/ToC/Next di bab dibuang. Pencarian hanya menampilkan
   seri (bab tunggal tidak ikut).
+- wuxiaworldv2 (wuxiaworld.eu): turunan plugin Wuxia World. Daftar novel dan pencarian memakai wuxiaworld.eu;
+  detail novel, daftar bab, dan isi bab masih dari api2.wuxiaworld.com. Belum diuji ke situs asli.
