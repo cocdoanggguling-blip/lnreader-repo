@@ -25,3 +25,7 @@ Isi:
   seri (bab tunggal tidak ikut).
 - wuxiaworldv2 (wuxiaworld.eu): daftar novel (filter genre dan tag, bisa diurutkan), pencarian, detail, daftar bab (100 bab per halaman),
   dan isi bab. Teks ditampilkan apa adanya (tanpa terjemahan).
+- Fictionaholic (18.foxaholic.com): daftar novel (urutan, filter genre / status / konten dewasa), pencarian, detail,
+  daftar bab, dan isi bab. Teks ditampilkan apa adanya (tanpa terjemahan). Bab terkunci (premium / koin) tetap tampil
+  di daftar bab dengan tanda gembok 🔒; membukanya hanya menampilkan pesan bahwa bab itu terkunci (tidak dibuka paksa).
+  Situs memakai Cloudflare: kalau diblokir, buka lewat tombol WebView sekali lalu muat ulang.
