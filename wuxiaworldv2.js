@@ -26,7 +26,8 @@ var GENRES = [
 
 /* ------------------------------ util ------------------------------ */
 
-// Daftar lengkap dari halaman /show_all/tags.
+// Daftar dari halaman /show_all/tags, tanpa tag yang berkaitan dengan seksualisasi anak.
+var BLOCKED_TAG = /(^|-)(loli|lolicon|shota|shotacon)(-|$)/;
 var TAGS = (
   "Abandoned Children|Ability Steal|Absent Parents|Abusive Characters|Academy|Accelerated Growth|Acting|" +
   "Adapted from Manga|Adapted from Manhua|Adapted to Anime|Adapted to Drama|Adapted to Drama CD|" +
@@ -89,7 +90,7 @@ var TAGS = (
   "Invisibility|Jack of All Trades|Jealousy|Jiangshi|Jobless Class|JSDF|Kidnappings|Kind Love Interests|" +
   "Kingdom Building|Kingdoms|Knights|Kuudere|Lack of Common Sense|Language Barrier|Late Romance|Lawyers|" +
   "Lazy Protagonist|Leadership|Legends|Level System|Library|Life Extension System|Limited Lifespan|" +
-  "Livestreaming|Living Abroad|Living Alone|Loli|Lolicon|Loneliness|Loner Protagonist|" +
+  "Livestreaming|Living Abroad|Living Alone|Loneliness|Loner Protagonist|" +
   "Long-distance Relationship|Long Separations|Lost Civilizations|Lottery|Love at First Sight|" +
   "Love Interest Falls in Love First|Love Rivals|Lovers Reunited|Love Triangles|Low-key Protagonist|" +
   "Loyal Subordinates|Lucky Protagonist|Magic|Magical Girls|Magical Space|Magical Technology|" +
@@ -129,7 +130,7 @@ var TAGS = (
   "Seeing Things Other Humans Can't|Selfish Protagonist|Selfless Protagonist|Seme Protagonist|" +
   "Senpai-Kouhai Relationship|Sentient Objects|Sentimental Protagonist|Serial Killers|Servants|" +
   "Seven Deadly Sins|Seven Virtues|Shameless Protagonist|Shapeshifters|Sharing A Body|" +
-  "Sharp-tongued Characters|Shield User|Shikigami|Short Story|Shota|Shoujo-Ai Subplot|" +
+  "Sharp-tongued Characters|Shield User|Shikigami|Short Story|Shoujo-Ai Subplot|" +
   "Shounen-Ai Subplot|Showbiz|Shy Characters|Sibling Rivalry|Siblings|Sibling's Care|" +
   "Siblings Not Related by Blood|Sickly Characters|Sign Language|Singers|Single Parent|Sister Complex|" +
   "Skill Assimilation|Skill Books|Skill Creation|Sleeping|Slow Growth at Start|Slow Romance|" +
@@ -388,7 +389,7 @@ function paragraphsFromData(html) {
 function WuxiaWorldV2() {
   this.id = "wuxiaworldv2";
   this.name = "wuxiaworldv2";
-  this.version = "1.3.0";
+  this.version = "1.3.1";
   this.icon = "wuxiaworldv2.png";
   this.site = SITE;
   this.filters = {
@@ -441,6 +442,7 @@ WuxiaWorldV2.prototype.popularNovels = function (pageNo, options) {
   var chosen = options && options.filters && options.filters.tag;
   var typed = options && options.filters && options.filters.tag_text;
   var tag = toSlug(typed && typed.value) || (chosen && chosen.value) || "";
+  if (BLOCKED_TAG.test(tag)) return Promise.reject(new Error("Tag ini tidak disediakan."));
   var listing = tag ? "tag/" + tag : genre ? "category/" + genre : "browse";
   var query = [];
   if (order) query.push("order_by=" + order);
