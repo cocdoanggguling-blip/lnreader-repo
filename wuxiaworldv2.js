@@ -14,6 +14,15 @@ var filterLib = require("@libs/filterInputs");
 
 var SITE = "https://wuxiaworld.eu/";
 var PER_PAGE = 100;
+// Alamat genre di situs: /category/<nama huruf kecil, spasi jadi "-">
+var GENRES = [
+  "Action", "Adult", "Adventure", "Comedy", "Drama", "Ecchi",
+  "Fantasy", "Gender Bender", "Harem", "Historical", "Horror", "Josei",
+  "Martial Arts", "Mature", "Mecha", "MTL", "Mystery", "Psychological",
+  "Romance", "School Life", "Sci-fi", "Seinen", "Shoujo", "Shoujo Ai",
+  "Shounen", "Shounen Ai", "Slice of Life", "Smut", "Sports", "Supernatural",
+  "Tragedy", "Wuxia", "Xianxia", "Xuanhuan", "Yaoi", "Yuri"
+];
 
 /* ------------------------------ util ------------------------------ */
 
@@ -216,10 +225,18 @@ function paragraphsFromData(html) {
 function WuxiaWorldV2() {
   this.id = "wuxiaworldv2";
   this.name = "wuxiaworldv2";
-  this.version = "1.0.0";
+  this.version = "1.1.0";
   this.icon = "wuxiaworldv2.png";
   this.site = SITE;
   this.filters = {
+    genre: {
+      type: filterLib.FilterTypes.Picker,
+      label: "Genre",
+      value: "",
+      options: [{ label: "Semua genre", value: "" }].concat(GENRES.map(function (name) {
+        return { label: name, value: name.toLowerCase().replace(/ /g, "-") };
+      }))
+    },
     order_by: {
       type: filterLib.FilterTypes.Picker,
       label: "Urutkan",
@@ -245,13 +262,16 @@ WuxiaWorldV2.prototype.popularNovels = function (pageNo, options) {
   var page = Number(pageNo) || 1;
   var filter = options && options.filters && options.filters.order_by;
   var order = options && options.showLatestNovels ? "latest" : (filter && filter.value) || "";
+  var picked = options && options.filters && options.filters.genre;
+  var genre = (picked && picked.value) || "";
+  var listing = genre ? "category/" + genre : "browse";
   var query = [];
   if (order) query.push("order_by=" + order);
   if (page > 1) query.push("page=" + page);
-  return request(this.site + "browse" + (query.length ? "?" + query.join("&") : "")).then(function (html) {
+  return request(this.site + listing + (query.length ? "?" + query.join("&") : "")).then(function (html) {
     var novels = parseNovelCards(html);
     if (!novels.length && page === 1) {
-      throw new Error("Daftar novel tidak terbaca (struktur halaman Browse berbeda).");
+      throw new Error("Daftar novel tidak terbaca (struktur halaman " + listing + " berbeda).");
     }
     return novels;
   });
