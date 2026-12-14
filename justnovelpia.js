@@ -62,7 +62,7 @@ var JustNovelpia = /** @class */ (function () {
         this.name = 'justnovelpia';
         this.icon = 'src/en/fucknovelpia/icon.png';
         this.site = 'https://fucknovelpia.com/';
-        this.version = '1.1.8';
+        this.version = '1.1.9';
         this.lastChapterFetchAt = 0;
         this.filters = {
             sort: {
@@ -518,8 +518,29 @@ var JustNovelpia = /** @class */ (function () {
     //
     // Do not treat "/cdn-cgi/challenge-platform" in the body as a block: normal
     // pages also load Cloudflare's jsd script from that path.
+    // What the server really answered, so a block from the site's own
+    // anti-scraper is not mistaken for a Cloudflare check that WebView can solve.
+    JustNovelpia.prototype.describeResponse = function (response, body, url) {
+        var bits = ['HTTP ' + response.status];
+        var mitigated = response.headers.get('cf-mitigated');
+        if (mitigated)
+            bits.push('cf-mitigated=' + mitigated);
+        var server = response.headers.get('server');
+        if (server)
+            bits.push('server=' + server);
+        var title = body.match(/<title[^>]*>([^<]*)<\/title>/i);
+        if (title)
+            bits.push('title="' + title[1].trim().slice(0, 40) + '"');
+        if (response.url && response.url !== url) {
+            bits.push('redirected to ' + response.url.slice(0, 90));
+        }
+        return bits.join(' | ');
+    };
     JustNovelpia.prototype.throwIfBlocked = function (response, body, url, isChapter) {
-        var hint = isChapter ? CHAPTER_WEBVIEW_HINT : SITE_WEBVIEW_HINT;
+        var hint = (isChapter ? CHAPTER_WEBVIEW_HINT : SITE_WEBVIEW_HINT) +
+            ' [' +
+            this.describeResponse(response, body, url) +
+            ']';
         var mitigated = (response.headers.get('cf-mitigated') || '').toLowerCase();
         if (mitigated && mitigated !== 'none') {
             throw (0, pluginError_1.createPluginError)(pluginError_1.PluginError.Cloudflare, {
@@ -542,7 +563,7 @@ var JustNovelpia = /** @class */ (function () {
     };
     JustNovelpia.prototype.fetchHtml = function (url_1) {
         return __awaiter(this, arguments, Promise, function (url, isChapter) {
-            var response, retryAfter, waitMs, body;
+            var init, response, retryAfter, waitMs, body;
             if (isChapter === void 0) { isChapter = false; }
             return __generator(this, function (_a) {
                 switch (_a.label) {
@@ -552,7 +573,9 @@ var JustNovelpia = /** @class */ (function () {
                     case 1:
                         _a.sent();
                         _a.label = 2;
-                    case 2: return [4 /*yield*/, (0, fetch_1.fetchApi)(url)];
+                    case 2:
+                        init = isChapter ? { headers: { Referer: this.site } } : undefined;
+                        return [4 /*yield*/, (0, fetch_1.fetchApi)(url, init)];
                     case 3:
                         response = _a.sent();
                         if (!(response.status === 429)) return [3 /*break*/, 6];
@@ -561,7 +584,7 @@ var JustNovelpia = /** @class */ (function () {
                         return [4 /*yield*/, this.sleep(waitMs)];
                     case 4:
                         _a.sent();
-                        return [4 /*yield*/, (0, fetch_1.fetchApi)(url)];
+                        return [4 /*yield*/, (0, fetch_1.fetchApi)(url, init)];
                     case 5:
                         response = _a.sent();
                         _a.label = 6;
