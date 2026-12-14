@@ -37,3 +37,7 @@ Isi:
 - fansmtl(id) (fanmtl.com): salinan plugin resmi Fans MTL (daftar novel, filter, pencarian, detail, daftar bab).
   Isi bab diterjemahkan ke Bahasa Indonesia sebelum disimpan. Ada jeda antar request dan batas 300 request per hari;
   kalau terjemahan gagal, bab tidak disimpan.
+- justnovelpia (fucknovelpia.com): salinan plugin resmi FuckNovelpia dari lnreader/lnreader-plugins (MIT) dengan perbaikan
+  pencarian: hasil diurutkan "Best match" (sort=relevance, bukan "Newest" lagi), halaman 2 dst. di hasil pencarian tidak
+  kosong lagi (pager situs sudah ganti markup), dan link novel absolut ikut dinormalkan. Teks ditampilkan apa adanya
+  (tanpa terjemahan). Situs memakai Cloudflare: kalau bab diblokir, buka bab lewat tombol WebView lalu coba lagi.
