@@ -62,7 +62,7 @@ var JustNovelpia = /** @class */ (function () {
         this.name = 'justnovelpia';
         this.icon = 'src/en/fucknovelpia/icon.png';
         this.site = 'https://fucknovelpia.com/';
-        this.version = '1.1.7';
+        this.version = '1.1.8';
         this.lastChapterFetchAt = 0;
         this.filters = {
             sort: {
@@ -827,6 +827,57 @@ var JustNovelpia = /** @class */ (function () {
             });
         });
     };
+    JustNovelpia.prototype.layoutHint = function ($, chapterPath) {
+        var title = $('title').first().text().trim().slice(0, 60);
+        return ('Chapter text not found in the page (the site layout may have changed, ' +
+            'this is not a Cloudflare block). Page: "' +
+            title +
+            '" / ' +
+            chapterPath);
+    };
+    // The v2 site redesign renamed most CSS classes. Try the known containers
+    // first, then fall back to the block that holds the most paragraph text
+    // outside header/footer/nav/aside, so a class rename does not break reading.
+    JustNovelpia.prototype.findReader = function ($) {
+        var known = [
+            '.reader',
+            '#reader',
+            '.reader-content',
+            '.chapter-content',
+            '#chapter-content',
+            '.chapter-body',
+            '.chapter-text',
+            '.reading-content',
+        ];
+        for (var _i = 0, known_1 = known; _i < known_1.length; _i++) {
+            var sel = known_1[_i];
+            var el = $(sel).first();
+            if (el.length && (el.text().trim() || el.find('img').length))
+                return el;
+        }
+        var best = null;
+        var bestLen = 0;
+        $('article, main, section, div').each(function (_, node) {
+            var el = $(node);
+            if (el.closest('header, footer, nav, aside, form, #comments').length) {
+                return;
+            }
+            var paragraphs = el.children('p');
+            var len = paragraphs.text().trim().length;
+            // Chapters split with <br> instead of <p>: count the direct text nodes.
+            el.contents().each(function (__, n) {
+                if (n.type === 'text')
+                    len += n.data.trim().length;
+            });
+            // Prefer the element with real paragraphs when lengths are close.
+            var score = len + paragraphs.length * 20;
+            if (score > bestLen) {
+                bestLen = score;
+                best = el;
+            }
+        });
+        return bestLen > 0 ? best : null;
+    };
     JustNovelpia.prototype.parseChapter = function (chapterPath) {
         return __awaiter(this, void 0, Promise, function () {
             var body, $, chapter, html;
@@ -837,23 +888,24 @@ var JustNovelpia = /** @class */ (function () {
                     case 1:
                         body = _c.sent();
                         $ = (0, cheerio_1.load)(body);
-                        chapter = $('.reader').first();
-                        // A 200 without reader markup is a changed/blocked page, not an empty
-                        // chapter — never report a false empty-success. Image-only chapters are
-                        // valid and must not be treated as empty.
-                        if (!chapter.length) {
+                        chapter = this.findReader($);
+                        // A 200 without any readable text is a changed layout (a real Cloudflare
+                        // block is caught earlier by throwIfBlocked), not an empty chapter. Say so
+                        // instead of repeating the Cloudflare hint, which sent readers in circles.
+                        // Image-only chapters are valid and must not be treated as empty.
+                        if (!chapter) {
                             throw (0, pluginError_1.createPluginError)(pluginError_1.PluginError.EmptyContent, {
-                                message: CHAPTER_WEBVIEW_HINT,
+                                message: this.layoutHint($, chapterPath),
                             });
                         }
                         // Remove things that aren't part of the chapter
-                        chapter.find('.reader-nav').remove();
+                        chapter.find('.reader-nav, nav, form, button, .ch-pager-bar').remove();
                         chapter.find('script').remove();
                         chapter.find('style').remove();
                         html = (_b = (_a = chapter.html()) === null || _a === void 0 ? void 0 : _a.replace(/&nbsp;/g, ' ')) !== null && _b !== void 0 ? _b : '';
                         if (!chapter.text().trim() && !chapter.find('img').length) {
                             throw (0, pluginError_1.createPluginError)(pluginError_1.PluginError.EmptyContent, {
-                                message: CHAPTER_WEBVIEW_HINT,
+                                message: this.layoutHint($, chapterPath),
                             });
                         }
                         return [2 /*return*/, html];
