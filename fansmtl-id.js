@@ -253,11 +253,45 @@ var plugin = exports.default;
 
 plugin.id = "fansmtl-id";
 plugin.name = "fansmtl(id)";
-plugin.version = "1.0.1";
+plugin.version = "1.0.2";
 plugin.icon = "fansmtl-id.png";
 
 var penerjemah = buatPenerjemah(fetchLib.fetchApi, storageLib.storage);
 var ambilBabAsli = plugin.parseChapter;
 plugin.parseChapter = function (alamat) {
   return ambilBabAsli.call(this, alamat).then(penerjemah.terjemahkanHTML);
+};
+
+/* ---------- Filter tag: ketik, muncul maks. 5 saran ---------- */
+var daftarTag = plugin.filters.tags.options.filter(function (o) { return o.value !== ""; });
+plugin.filters = Object.assign({}, plugin.filters, {
+  tags: { type: "MultiText", label: "Tag (ketik, pakai 1)", value: [], options: daftarTag }
+});
+
+function rapikan(s) {
+  return String(s).toLowerCase().replace(/\s+/g, "");
+}
+
+// Nomor dari saran, atau nama yang diketik sendiri (nama di situs terpotong 10 huruf)
+function cariTag(isi) {
+  var kata = rapikan(isi);
+  return daftarTag.find(function (o) { return o.value === kata; }) ||
+    daftarTag.find(function (o) { return rapikan(o.label) === kata; }) ||
+    daftarTag.find(function (o) { return rapikan(o.label).indexOf(kata) === 0; }) ||
+    daftarTag.find(function (o) { return o.label.length >= 10 && kata.indexOf(rapikan(o.label)) === 0; });
+}
+
+var daftarAsli = plugin.popularNovels;
+plugin.popularNovels = function (halaman, opsi) {
+  var filters = opsi && opsi.filters;
+  if (filters && filters.tags) {
+    // Situs hanya bisa satu tag: pakai yang terakhir ditambahkan
+    var dipilih = [].concat(filters.tags.value || []).filter(function (t) { return rapikan(t); }).pop();
+    var tag = dipilih && cariTag(dipilih);
+    if (dipilih && !tag) return Promise.resolve([]);
+    opsi = Object.assign({}, opsi, {
+      filters: Object.assign({}, filters, { tags: { type: "Picker", value: tag ? tag.value : "" } })
+    });
+  }
+  return daftarAsli.call(this, halaman, opsi);
 };
