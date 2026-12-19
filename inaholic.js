@@ -1,6 +1,7 @@
 /*
  * Inaholic (foxaholic.com) - disalin dari LNReader/lnreader-plugins (multisrc Madara, lisensi MIT) lalu dimodifikasi.
  * Copyright (c) 2021 Rajarshee Chatterjee
+ * 1.0.1: tambah filter Tag (arsip /tag/<slug>/ situs).
  */
 "use strict";
 var __assign = (this && this.__assign) || function () {
@@ -358,7 +359,7 @@ var MadaraPlugin = /** @class */ (function () {
     };
     MadaraPlugin.prototype.popularNovels = function (pageNo_1, _a) {
         return __awaiter(this, arguments, void 0, function (pageNo, _b) {
-            var baseUrl, url, key, _i, _c, value, needsSearch, novels, order, $, error_1, $;
+            var baseUrl, url, tagSlug, key, _i, _c, value, needsSearch, novels, order, $, error_1, $;
             var _d;
             var filters = _b.filters, showLatestNovels = _b.showLatestNovels;
             return __generator(this, function (_e) {
@@ -368,9 +369,17 @@ var MadaraPlugin = /** @class */ (function () {
                         url = "".concat(baseUrl, "/page/").concat(pageNo, "/?s=&post_type=wp-manga");
                         if (!filters)
                             filters = this.filters || {};
+                        // Filter Tag: dibuka lewat halaman arsip tag situs (filter lain diabaikan).
+                        tagSlug = this.toTagSlug(filters.tag && filters.tag.value);
+                        if (tagSlug)
+                            return [2 /*return*/, this.tagNovels(baseUrl, pageNo, tagSlug, showLatestNovels
+                                    ? 'latest'
+                                    : (filters.m_orderby && filters.m_orderby.value) || '')];
                         if (showLatestNovels)
                             url += '&m_orderby=latest';
                         for (key in filters) {
+                            if (key === 'tag')
+                                continue;
                             if (typeof filters[key].value === 'object')
                                 for (_i = 0, _c = filters[key].value; _i < _c.length; _i++) {
                                     value = _c[_i];
@@ -381,7 +390,7 @@ var MadaraPlugin = /** @class */ (function () {
                         }
                         needsSearch = Object.keys(filters).some(function (key) {
                             var value = filters[key].value;
-                            if (key === 'm_orderby')
+                            if (key === 'm_orderby' || key === 'tag')
                                 return false;
                             return Array.isArray(value) ? value.length > 0 : !!value;
                         });
@@ -414,6 +423,47 @@ var MadaraPlugin = /** @class */ (function () {
                 }
             });
         });
+    };
+    // Ubah input filter Tag (nama, slug, atau URL tag) menjadi slug, mis. "Level System" -> "level-system".
+    MadaraPlugin.prototype.toTagSlug = function (raw) {
+        if (!raw || typeof raw !== 'string')
+            return '';
+        var text = raw.trim().toLowerCase();
+        var fromUrl = text.match(/\/(?:novel-)?tag\/([^/?#]+)/);
+        if (fromUrl)
+            return fromUrl[1];
+        return text
+            .replace(/['\u2019`]/g, '')
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '');
+    };
+    // Daftar novel dari arsip tag: /tag/<slug>/ (situs utama), cadangan /novel-tag/<slug>/.
+    // Tag yang tidak ada menghasilkan daftar kosong; blokir Cloudflare tetap dilempar sebagai error.
+    MadaraPlugin.prototype.tagNovels = function (baseUrl, pageNo, slug, order) {
+        var _this = this;
+        var prefixes = ['/tag/', '/novel-tag/'];
+        var query = order ? '?m_orderby=' + order : '';
+        var attempt = function (i) {
+            var url = baseUrl +
+                prefixes[i] +
+                encodeURIComponent(slug) +
+                '/' +
+                (pageNo > 1 ? 'page/' + pageNo + '/' : '') +
+                query;
+            return _this.getCheerio(url, pageNo != 1).then(function ($) {
+                var novels = _this.parseNovels($);
+                if (novels.length || i + 1 >= prefixes.length)
+                    return novels;
+                return attempt(i + 1);
+            }, function (error) {
+                if (error && /diblokir/.test(String(error.message)))
+                    throw error;
+                if (i + 1 < prefixes.length)
+                    return attempt(i + 1);
+                return [];
+            });
+        };
+        return attempt(0).then(function (novels) { return _this.resolveNovelsCovers(novels); });
     };
     MadaraPlugin.prototype.parseNovel = function (novelPath) {
         return __awaiter(this, void 0, void 0, function () {
@@ -870,5 +920,5 @@ var MadaraPlugin = /** @class */ (function () {
     return MadaraPlugin;
 }());
 exports.MadaraPlugin = MadaraPlugin;
-var plugin = new MadaraPlugin({ "id": "inaholic", "sourceSite": "https://www.foxaholic.com/", "sourceName": "Inaholic", "options": { "useNewChapterEndpoint": true, "resolveCoverDataUri": true, "browserHeaders": true }, "filters": { "genre[]": { "type": "Checkbox", "label": "Genre", "value": [], "options": [{ "label": "Action", "value": "action" }, { "label": "Adventure", "value": "adventure" }, { "label": "Boy X Girl", "value": "bg" }, { "label": "Boy's Love", "value": "bl" }, { "label": "Chinese Novel", "value": "chinese" }, { "label": "Comedy", "value": "comedy" }, { "label": "Drama", "value": "drama" }, { "label": "Fanfiction", "value": "fanfiction" }, { "label": "Fantasy", "value": "fantasy" }, { "label": "Games", "value": "games" }, { "label": "Girl's Love", "value": "gl" }, { "label": "Harem", "value": "harem" }, { "label": "Historical", "value": "historical" }, { "label": "Horror", "value": "horror" }, { "label": "Indonesian Novel", "value": "indonesian" }, { "label": "interstellar", "value": "interstellar" }, { "label": "Isekai", "value": "isekai" }, { "label": "Japanese Novel", "value": "japanese" }, { "label": "Korean Novel", "value": "korean" }, { "label": "Malay Novel", "value": "malay" }, { "label": "Martial Arts", "value": "martial-arts" }, { "label": "Mature", "value": "mature" }, { "label": "Modern", "value": "modern" }, { "label": "Mystery", "value": "mystery" }, { "label": "Original Novel", "value": "original" }, { "label": "Psychological", "value": "psychological" }, { "label": "Quick Transmigration", "value": "quick-transmigration" }, { "label": "Rebirth", "value": "rebirth" }, { "label": "Romance", "value": "romance" }, { "label": "School Life", "value": "school-life" }, { "label": "Sci-fi", "value": "sci-fi" }, { "label": "Slice of Life", "value": "slice-of-life" }, { "label": "Supernatural", "value": "supernatural" }, { "label": "Thai Novel", "value": "thai" }, { "label": "Tragedy", "value": "tragedy" }, { "label": "Transmigration", "value": "transmigration" }, { "label": "Urban", "value": "urban" }, { "label": "Urdu Novel", "value": "urdu-novel" }, { "label": "Wuxia", "value": "wuxia" }, { "label": "Xianxia", "value": "xianxia" }, { "label": "Xuanhuan", "value": "xuanhuan" }] }, "op": { "type": "Switch", "label": "having all selected genres", "value": false }, "author": { "type": "Text", "label": "Author", "value": "" }, "artist": { "type": "Text", "label": "Team", "value": "" }, "release": { "type": "Text", "label": "Translation Status", "value": "" }, "adult": { "type": "Picker", "label": "Adult content", "value": "", "options": [{ "label": "All", "value": "" }, { "label": "None adult content", "value": "0" }, { "label": "Only adult content", "value": "1" }] }, "status[]": { "type": "Checkbox", "label": "Novel Status", "value": [], "options": [{ "label": "OnGoing", "value": "on-going" }, { "label": "Completed", "value": "end" }, { "label": "Canceled", "value": "canceled" }, { "label": "On Hold", "value": "on-hold" }, { "label": "Upcoming", "value": "upcoming" }] }, "m_orderby": { "type": "Picker", "label": "Order by", "value": "", "options": [{ "label": "Relevance", "value": "" }, { "label": "Latest", "value": "latest" }, { "label": "A-Z", "value": "alphabet" }, { "label": "Rating", "value": "rating" }, { "label": "Trending", "value": "trending" }, { "label": "Most Views", "value": "views" }, { "label": "New", "value": "new-manga" }] } } });
+var plugin = new MadaraPlugin({ "id": "inaholic", "sourceSite": "https://www.foxaholic.com/", "sourceName": "Inaholic", "options": { "useNewChapterEndpoint": true, "resolveCoverDataUri": true, "browserHeaders": true, "versionIncrements": 1 }, "filters": { "genre[]": { "type": "Checkbox", "label": "Genre", "value": [], "options": [{ "label": "Action", "value": "action" }, { "label": "Adventure", "value": "adventure" }, { "label": "Boy X Girl", "value": "bg" }, { "label": "Boy's Love", "value": "bl" }, { "label": "Chinese Novel", "value": "chinese" }, { "label": "Comedy", "value": "comedy" }, { "label": "Drama", "value": "drama" }, { "label": "Fanfiction", "value": "fanfiction" }, { "label": "Fantasy", "value": "fantasy" }, { "label": "Games", "value": "games" }, { "label": "Girl's Love", "value": "gl" }, { "label": "Harem", "value": "harem" }, { "label": "Historical", "value": "historical" }, { "label": "Horror", "value": "horror" }, { "label": "Indonesian Novel", "value": "indonesian" }, { "label": "interstellar", "value": "interstellar" }, { "label": "Isekai", "value": "isekai" }, { "label": "Japanese Novel", "value": "japanese" }, { "label": "Korean Novel", "value": "korean" }, { "label": "Malay Novel", "value": "malay" }, { "label": "Martial Arts", "value": "martial-arts" }, { "label": "Mature", "value": "mature" }, { "label": "Modern", "value": "modern" }, { "label": "Mystery", "value": "mystery" }, { "label": "Original Novel", "value": "original" }, { "label": "Psychological", "value": "psychological" }, { "label": "Quick Transmigration", "value": "quick-transmigration" }, { "label": "Rebirth", "value": "rebirth" }, { "label": "Romance", "value": "romance" }, { "label": "School Life", "value": "school-life" }, { "label": "Sci-fi", "value": "sci-fi" }, { "label": "Slice of Life", "value": "slice-of-life" }, { "label": "Supernatural", "value": "supernatural" }, { "label": "Thai Novel", "value": "thai" }, { "label": "Tragedy", "value": "tragedy" }, { "label": "Transmigration", "value": "transmigration" }, { "label": "Urban", "value": "urban" }, { "label": "Urdu Novel", "value": "urdu-novel" }, { "label": "Wuxia", "value": "wuxia" }, { "label": "Xianxia", "value": "xianxia" }, { "label": "Xuanhuan", "value": "xuanhuan" }] }, "op": { "type": "Switch", "label": "having all selected genres", "value": false }, "tag": { "type": "Text", "label": "Tag (nama, mis. Level System; filter lain diabaikan)", "value": "" }, "author": { "type": "Text", "label": "Author", "value": "" }, "artist": { "type": "Text", "label": "Team", "value": "" }, "release": { "type": "Text", "label": "Translation Status", "value": "" }, "adult": { "type": "Picker", "label": "Adult content", "value": "", "options": [{ "label": "All", "value": "" }, { "label": "None adult content", "value": "0" }, { "label": "Only adult content", "value": "1" }] }, "status[]": { "type": "Checkbox", "label": "Novel Status", "value": [], "options": [{ "label": "OnGoing", "value": "on-going" }, { "label": "Completed", "value": "end" }, { "label": "Canceled", "value": "canceled" }, { "label": "On Hold", "value": "on-hold" }, { "label": "Upcoming", "value": "upcoming" }] }, "m_orderby": { "type": "Picker", "label": "Order by", "value": "", "options": [{ "label": "Relevance", "value": "" }, { "label": "Latest", "value": "latest" }, { "label": "A-Z", "value": "alphabet" }, { "label": "Rating", "value": "rating" }, { "label": "Trending", "value": "trending" }, { "label": "Most Views", "value": "views" }, { "label": "New", "value": "new-manga" }] } } });
 exports.default = plugin;
