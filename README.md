@@ -41,3 +41,7 @@ Isi:
   pencarian: hasil diurutkan "Best match" (sort=relevance, bukan "Newest" lagi), halaman 2 dst. di hasil pencarian tidak
   kosong lagi (pager situs sudah ganti markup), dan link novel absolut ikut dinormalkan. Teks ditampilkan apa adanya
   (tanpa terjemahan). Situs memakai Cloudflare: kalau bab diblokir, buka bab lewat tombol WebView lalu coba lagi.
+- Dumah's Translations (dumahstranslations.wordpress.com): daftar novel (diambil dari halaman "Novels" situs, bisa difilter per tag
+  dan diurutkan), pencarian (judul + pencarian situs), detail (judul Jepang, sinopsis, tag, status), daftar bab (dari "Table of Contents"
+  tiap novel), dan isi bab. Teks ditampilkan apa adanya (tanpa terjemahan); baris navigasi "Index | next>" di akhir bab dibuang.
+  Bab yang dihosting di situs lain (tautan eksternal) tidak masuk daftar bab, dan pos berkata sandi tidak dibuka paksa.
