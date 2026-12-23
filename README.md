@@ -45,3 +45,6 @@ Isi:
   dan diurutkan), pencarian (judul + pencarian situs), detail (judul Jepang, sinopsis, tag, status), daftar bab (dari "Table of Contents"
   tiap novel), dan isi bab. Teks ditampilkan apa adanya (tanpa terjemahan); baris navigasi "Index | next>" di akhir bab dibuang.
   Bab yang dihosting di situs lain (tautan eksternal) tidak masuk daftar bab, dan pos berkata sandi tidak dibuka paksa.
+
+- Kaori Translation (kaoritranslation.blogspot.com): salinan plugin dari rickyond/plugnovindo dengan perbaikan daftar bab
+  (semua post dalam label seri diambil; link "Previous/Next Chapter" tidak lagi dianggap daftar bab).
