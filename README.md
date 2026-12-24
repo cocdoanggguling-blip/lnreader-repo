@@ -48,3 +48,5 @@ Isi:
 
 - Kaori Translation (kaoritranslation.blogspot.com): salinan plugin dari rickyond/plugnovindo dengan perbaikan daftar bab
   (semua post dalam label seri diambil; link "Previous/Next Chapter" tidak lagi dianggap daftar bab).
+- JP Translations for Fun (jptranslation5.wordpress.com): daftar novel, pencarian judul, detail, daftar bab per volume
+  (termasuk bab lanjutan di Blogspot penerjemah), dan isi bab. Teks ditampilkan apa adanya (tanpa terjemahan).
